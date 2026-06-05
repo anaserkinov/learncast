@@ -1,0 +1,9 @@
+{
+  "name": "learncast-app",
+  "private": true,
+  "scripts": {
+    "dev": "cd ../../../ && VITE_APP=learncast vite",
+    "build": "cd ../../../ && VITE_APP=learncast vite build",
+    "preview": "cd ../../../ && VITE_APP=learncast vite preview"
+  }
+}
