@@ -1,17 +1,16 @@
 use crate::error::auth::AuthError;
 use crate::error::AppError;
 use crate::extractor::accept_language::AcceptLanguage;
-use crate::module::common::auth::dto::{SignInRequest, UserResponse};
+use crate::module::common::auth::dto::{LoginRequest, UserResponse};
 use crate::module::common::auth::{mapper, service};
 use crate::module::common::base::BaseResponse;
 use crate::state::AppState;
-use crate::utils::extractors::ValidatedJson;
 use crate::utils::jwt::Claims;
 use crate::utils::{jwt, CONFIG};
 use axum::extract::{Request, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use axum::Extension;
+use axum::{Extension, Json};
 use axum_extra::extract::cookie::{Cookie, SameSite};
 use axum_extra::extract::CookieJar;
 use axum_extra::TypedHeader;
@@ -48,8 +47,8 @@ pub async fn get_me(
 
 #[utoipa::path(
     post,
-    path = "/v1/admin/auth/signin",
-    request_body = SignInRequest,
+    path = "/v1/admin/auth/login",
+    request_body = LoginRequest,
     responses(
         (
             status = 200,
@@ -62,39 +61,41 @@ pub async fn get_me(
     ),
     tag = "Auth"
 )]
-pub async fn signin(
+pub async fn login(
     State(state): State<AppState>,
     AcceptLanguage(lang): AcceptLanguage,
     TypedHeader(user_agent): TypedHeader<UserAgent>,
-    ValidatedJson(body): ValidatedJson<SignInRequest>,
+    Json(body): Json<LoginRequest>,
 ) -> Result<Response, AppError> {
-    let result = if let Some(telegram_data) = body.telegram_data {
-        service::signin_with_telegram(
-            &state.db,
-            user_agent.to_string(),
-            "admin".into(),
-            telegram_data,
-            lang,
-        )
-            .await
-    } else if let Some(google_data) = body.google_data {
-        service::signin_with_google(
-            &state.db,
-            user_agent.to_string(),
-            "admin".into(),
-            google_data,
-            lang,
-        )
-            .await
-    } else {
-        return Err(AuthError::InvalidCredentials(lang).into());
+    let result = match body {
+        LoginRequest::Telegram { data } => {
+            service::login_with_telegram(
+                &state.db,
+                &state.jwks_cache,
+                user_agent.to_string(),
+                "admin".into(),
+                data,
+                lang,
+            ).await
+        },
+        LoginRequest::Google { data } =>  {
+            service::login_with_google(
+                &state.db,
+                user_agent.to_string(),
+                "admin".into(),
+                data,
+                lang,
+            ).await
+        }
     }?;
-
+    
     Ok(
         (
             build_cookie(
                 result.1,
+                Duration::days(7),
                 result.2,
+                Duration::minutes(15),
             ),
             BaseResponse::success(mapper::to_response(result.0))
         ).into_response()
@@ -142,7 +143,9 @@ pub async fn refresh_token(
         (
             build_cookie(
                 result.0,
+                Duration::days(7),
                 result.1,
+                Duration::minutes(15),
             ),
             StatusCode::OK,
         ).into_response()
@@ -164,7 +167,9 @@ fn get_main_domain(url: &str) -> String {
 
 fn build_cookie(
     refresh_token: String,
+    refresh_token_max_age: Duration,
     access_token: String,
+    access_token_max_age: Duration,
 ) -> CookieJar {
     let domain = get_main_domain(CONFIG.client_origin.as_str());
 
@@ -174,7 +179,7 @@ fn build_cookie(
         .http_only(true)
         .secure(true)
         .same_site(SameSite::Lax)
-        .max_age(Duration::days(7))
+        .max_age(refresh_token_max_age)
         .build();
 
     let access_cookie = Cookie::build(("access_token", access_token))
@@ -183,8 +188,9 @@ fn build_cookie(
         .http_only(true)
         .secure(true)
         .same_site(SameSite::Lax)
-        .max_age(Duration::minutes(15))
+        .max_age(access_token_max_age)
         .build();
+
 
     let jar = CookieJar::new().add(refresh_cookie).add(access_cookie);
     jar
@@ -198,7 +204,7 @@ fn build_cookie(
 pub async fn logout(
     State(state): State<AppState>,
     request: Request,
-) -> Result<BaseResponse<()>, AppError> {
+) -> Result<Response, AppError> {
     let jar = CookieJar::from_headers(request.headers());
 
     let access_token = jar
@@ -210,5 +216,15 @@ pub async fn logout(
         service::logout(&state.db, claims.sub).await?;
     }
 
-    Ok(BaseResponse::empty())
+    Ok(
+        (
+            build_cookie(
+                "".to_string(),
+                Duration::seconds(0),
+                "".to_string(),
+                Duration::seconds(0),
+            ),
+            StatusCode::OK,
+        ).into_response()
+    )
 }

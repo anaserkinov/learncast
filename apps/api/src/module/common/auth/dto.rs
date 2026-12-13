@@ -3,13 +3,24 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 use validator::Validate;
 
-#[derive(Deserialize, ToSchema, Validate)]
-pub struct SignInRequest {
-    pub telegram_data: Option<String>,
-    pub google_data: Option<String>
+#[derive(Deserialize, ToSchema)]
+#[serde(tag = "method", rename_all = "snake_case")]
+pub enum LoginRequest {
+    Telegram { data: TelegramData },
+    Google { data: GoogleData }
 }
 
 #[derive(Deserialize, ToSchema, Validate)]
+pub struct TelegramData {
+    pub id_token: String
+}
+
+#[derive(Deserialize, ToSchema, Validate)]
+pub struct GoogleData {
+    pub id_token: String
+}
+
+#[derive(Deserialize, ToSchema)]
 pub struct RefreshTokenRequest {
     pub refresh_token: String
 }
@@ -38,4 +49,18 @@ pub struct Credentials {
 pub struct LoginResponse {
     pub user: UserResponse,
     pub credentials: Credentials
+}
+
+#[derive(Debug, Deserialize, Serialize, Clone)]
+pub struct TelegramClaims {
+    pub iss: String,
+    pub aud: String,
+    pub sub: String,
+    pub iat: i64,
+    pub exp: i64,
+    pub id: String,
+    pub name: String,
+    pub preferred_username: Option<String>,
+    pub picture: Option<String>,
+    pub phone_number: Option<String>
 }
