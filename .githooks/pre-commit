@@ -1,0 +1,122 @@
+#!/bin/sh
+# Monorepo pre-commit gate. Routes STAGED files to their app's formatter/linter:
+#
+#   apps/mobile/**.kt|kts   -> ktlintFormat + ktlintCheck   (gradle, in apps/mobile)
+#   apps/mobile/**.swift    -> swift-format format + lint   (apps/mobile/ios/.swift-format)
+#   apps/api/**.rs          -> rustfmt                      (edition from apps/api/Cargo.toml)
+#   apps/admin/**.ts|tsx    -> eslint                       (only once `npm ci` has run there)
+#
+# Formatters re-stage what they change. Installed into .git/hooks by apps/mobile's
+# `installGitHook` gradle task (runs before every Android build) or `make install-git-hooks`.
+# A missing tool is skipped, never fatal. Use `git commit --no-verify` to bypass.
+
+repo_root="$(git rev-parse --show-toplevel)" || exit 0
+cd "$repo_root" || exit 0
+
+staged() {
+  git diff --cached --name-only --diff-filter=ACMR -- "$@"
+}
+
+# -------------------------
+# Kotlin files (mobile)
+# -------------------------
+CHANGED_KOTLIN_FILES=$(staged 'apps/mobile/*.kt' 'apps/mobile/*.kts')
+
+if [ -n "$CHANGED_KOTLIN_FILES" ]; then
+  echo "🔍 Found changed Kotlin files:"
+  echo "$CHANGED_KOTLIN_FILES"
+
+  echo "🛠  Running ktlintFormat..."
+  (cd apps/mobile && ./gradlew ktlintFormat)
+
+  echo "➕ Adding formatted Kotlin changes to commit..."
+  echo "$CHANGED_KOTLIN_FILES" | xargs git add
+
+  echo "🔎 Running ktlintCheck..."
+  if ! (cd apps/mobile && ./gradlew ktlintCheck); then
+    echo "❌ Ktlint check failed! Please fix the errors and try again."
+    exit 1
+  fi
+fi
+
+# -------------------------
+# Swift files (mobile)
+# -------------------------
+CHANGED_SWIFT_FILES=$(staged 'apps/mobile/*.swift')
+
+if [ -n "$CHANGED_SWIFT_FILES" ]; then
+  if command -v swift-format >/dev/null 2>&1; then
+    echo "🔍 Found changed Swift files:"
+    echo "$CHANGED_SWIFT_FILES"
+
+    FILE_LIST=$(echo "$CHANGED_SWIFT_FILES" | tr '\n' ' ')
+
+    echo "🛠  Running swift-format format..."
+    # shellcheck disable=SC2086
+    swift-format format $FILE_LIST -i --configuration apps/mobile/ios/.swift-format
+
+    echo "➕ Adding formatted Swift changes to commit..."
+    echo "$CHANGED_SWIFT_FILES" | xargs git add
+
+    echo "🔎 Running swift-format lint on changed files..."
+    # shellcheck disable=SC2086
+    if ! swift-format lint $FILE_LIST -s --configuration apps/mobile/ios/.swift-format; then
+      echo "❌ Swift lint check failed! Please fix the errors and try again."
+      exit 1
+    fi
+  else
+    echo "⚠️  swift-format not installed; skipping Swift checks."
+  fi
+fi
+
+# -------------------------
+# Rust files (api)
+# -------------------------
+CHANGED_RUST_FILES=$(staged 'apps/api/*.rs')
+
+if [ -n "$CHANGED_RUST_FILES" ]; then
+  if command -v rustfmt >/dev/null 2>&1; then
+    echo "🔍 Found changed Rust files:"
+    echo "$CHANGED_RUST_FILES"
+
+    EDITION=$(sed -n 's/^edition *= *"\([0-9]*\)".*/\1/p' apps/api/Cargo.toml | head -1)
+    FILE_LIST=$(echo "$CHANGED_RUST_FILES" | tr '\n' ' ')
+
+    echo "🛠  Running rustfmt..."
+    # shellcheck disable=SC2086
+    if ! rustfmt --edition "${EDITION:-2024}" $FILE_LIST; then
+      echo "❌ rustfmt failed! Please fix the errors and try again."
+      exit 1
+    fi
+
+    echo "➕ Adding formatted Rust changes to commit..."
+    echo "$CHANGED_RUST_FILES" | xargs git add
+  else
+    echo "⚠️  rustfmt not installed; skipping Rust checks."
+  fi
+fi
+
+# -------------------------
+# TypeScript files (admin)
+# -------------------------
+CHANGED_TS_FILES=$(staged 'apps/admin/*.ts' 'apps/admin/*.tsx')
+
+if [ -n "$CHANGED_TS_FILES" ]; then
+  if [ -x apps/admin/node_modules/.bin/eslint ]; then
+    echo "🔍 Found changed TypeScript files:"
+    echo "$CHANGED_TS_FILES"
+
+    FILE_LIST=$(echo "$CHANGED_TS_FILES" | sed 's#^apps/admin/##' | tr '\n' ' ')
+
+    echo "🔎 Running eslint..."
+    # shellcheck disable=SC2086
+    if ! (cd apps/admin && ./node_modules/.bin/eslint $FILE_LIST); then
+      echo "❌ ESLint failed! Please fix the errors and try again."
+      exit 1
+    fi
+  else
+    echo "⚠️  apps/admin/node_modules missing (run 'npm ci' there); skipping ESLint."
+  fi
+fi
+
+exit 0

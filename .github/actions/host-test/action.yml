@@ -9,6 +9,7 @@ runs:
 
     - name: Run host tests
       shell: bash
+      working-directory: apps/mobile
       run: ./gradlew :shared:testAndroidHostTest
 
     - name: Upload host test report
@@ -16,4 +17,4 @@ runs:
       uses: actions/upload-artifact@v4
       with:
         name: host_test_report
-        path: ./shared/build/reports/tests/testAndroidHostTest/
+        path: apps/mobile/shared/build/reports/tests/testAndroidHostTest/

@@ -16,9 +16,14 @@ plugins {
     alias(libs.plugins.kotest) apply false
 }
 
+// The hook lives at the monorepo root (../../.githooks), shared by every app.
+// Skipped when .git is not a directory (git worktrees, source archives).
+val repoRoot = rootDir.resolve("../..").normalize()
 val installGitHook = tasks.register("installGitHook", Copy::class) {
-    from("$rootDir/pre-commit")
-    into("$rootDir/.git/hooks")
+    val gitDir = repoRoot.resolve(".git")
+    onlyIf { gitDir.isDirectory }
+    from(repoRoot.resolve(".githooks/pre-commit"))
+    into(repoRoot.resolve(".git/hooks"))
     filePermissions {
         user { read = true; write = true; execute = true }
         group { read = true; execute = true }

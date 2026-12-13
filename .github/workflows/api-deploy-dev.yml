@@ -1,10 +1,13 @@
-name: Deploy to Dev Server
+name: "API: Deploy to Dev Server"
 
 on:
   workflow_dispatch:
   push:
     branches:
       - dev
+    paths:
+      - apps/api/**
+      - .github/workflows/api-deploy-dev.yml
 
 jobs:
   deploy:
@@ -27,7 +30,7 @@ jobs:
       - name: Build and push with cache
         uses: docker/build-push-action@v6
         with:
-          context: .
+          context: apps/api
           push: true
           tags: anaserkinov/learncast-api:latest
           cache-from: type=registry,ref=anaserkinov/learncast-api:buildcache

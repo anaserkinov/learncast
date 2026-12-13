@@ -1,0 +1,30 @@
+# Monorepo root. Each app under apps/ keeps its OWN .gitignore for its toolchain;
+# do not hoist those patterns here. Mobile's `**/build/` in particular would also
+# swallow anything named build/ in the api or admin trees.
+#
+# Only repo-wide entries belong in this file.
+
+# Editors / OS
+.idea
+*.iml
+**/.DS_Store
+.vscode/*
+!.vscode/extensions.json
+
+# Gradle/Kotlin state that appears when an IDE opens the repo root instead of
+# apps/mobile. Root-anchored on purpose: apps keep their own patterns.
+/.gradle/
+/.kotlin/
+/build/
+/buildSrc/
+
+# Same for cargo pointed at the root: there is no crate here, only apps/api.
+/target/
+
+# Secrets. Unanchored so they match in every app dir; *.example stays tracked.
+**/.env
+**/.env.*
+!**/.env.example
+
+# Claude Code per-machine settings
+.claude/settings.local.json

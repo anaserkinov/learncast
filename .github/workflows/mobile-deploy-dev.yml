@@ -1,4 +1,4 @@
-name: Build and Distribute APK
+name: "Mobile: Build and Distribute APK"
 
 on:
   workflow_dispatch:
@@ -6,8 +6,16 @@ on:
     branches:
       - dev
       - hotfix/**
+    paths:
+      - apps/mobile/**
+      - .github/actions/**
+      - .github/workflows/mobile-deploy-dev.yml
   pull_request:
     branches: [dev]
+    paths:
+      - apps/mobile/**
+      - .github/actions/**
+      - .github/workflows/mobile-deploy-dev.yml
 
 jobs:
   lint:
@@ -58,6 +66,7 @@ jobs:
         run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses
 
       - name: Run device tests
+        working-directory: apps/mobile
         run: ./gradlew :shared:pixel2api30AndroidDeviceTest
 
       - name: Upload device test report
@@ -65,7 +74,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: device_test_report_${{ matrix.api-level }}
-          path: ./shared/build/reports/androidTests/managedDevice/androidmain/allDevices/
+          path: apps/mobile/shared/build/reports/androidTests/managedDevice/androidmain/allDevices/
 
       - name: Print disk space usage
         if: failure()
@@ -75,6 +84,9 @@ jobs:
     runs-on: ubuntu-latest
     environment: dev
     needs: [device-test]
+    defaults:
+      run:
+        working-directory: apps/mobile
 
     steps:
       - name: Checkout Repository
@@ -88,13 +100,14 @@ jobs:
         with:
           ruby-version: 3.2.10
           bundler-cache: true
+          working-directory: apps/mobile
 
       - name: Decode Service Account Key JSON File
         uses: timheuer/base64-to-file@v1
         id: service_account_json_file
         with:
           fileName: "firebase_distribution.json"
-          fileDir: "./"
+          fileDir: "./apps/mobile/"
           encodedString: ${{ secrets.FIREBASE_DISTRIBUTION_ACCESS_KEY }}
 
       - name: Distribute a new build to Firebase

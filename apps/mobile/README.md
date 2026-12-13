@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="/assets/images/logo.png" alt="App Logo" width="120" />
+  <img src="assets/images/logo.png" alt="App Logo" width="120" />
 </p>
 
 <h1 align="center">LearnCast</h1>
@@ -18,22 +18,22 @@
 
 ### Android App
 <div>
-  <img src="/assets/images/android_home.webp" width="18%" alt="Home"/>
-  <img src="/assets/images/android_player.webp" width="18%" alt="Player"/>
-  <img src="/assets/images/android_queue.webp" width="18%" alt="Queue"/>
-  <img src="/assets/images/android_snip_create.webp" width="18%" alt="Snip Create"/>
-  <img src="/assets/images/android_snip_list.webp" width="18%" alt="Snips"/>
+  <img src="assets/images/android_home.webp" width="18%" alt="Home"/>
+  <img src="assets/images/android_player.webp" width="18%" alt="Player"/>
+  <img src="assets/images/android_queue.webp" width="18%" alt="Queue"/>
+  <img src="assets/images/android_snip_create.webp" width="18%" alt="Snip Create"/>
+  <img src="assets/images/android_snip_list.webp" width="18%" alt="Snips"/>
 </div>
 
 [See All](android/README.md#app)
 
 ### iOS App
 <div>
-  <img src="/assets/images/ios_home.webp" width="18%" alt="Home"/>
-  <img src="/assets/images/ios_player.webp" width="18%" alt="Player"/>
-  <img src="/assets/images/ios_queue.webp" width="18%" alt="Queue"/>
-  <img src="/assets/images/ios_snip_create.webp" width="18%" alt="Snip Create"/>
-  <img src="/assets/images/ios_snip_list.webp" width="18%" alt="Snips"/>
+  <img src="assets/images/ios_home.webp" width="18%" alt="Home"/>
+  <img src="assets/images/ios_player.webp" width="18%" alt="Player"/>
+  <img src="assets/images/ios_queue.webp" width="18%" alt="Queue"/>
+  <img src="assets/images/ios_snip_create.webp" width="18%" alt="Snip Create"/>
+  <img src="assets/images/ios_snip_list.webp" width="18%" alt="Snips"/>
 </div>
 
 [See All](ios/README.md#app)
@@ -208,25 +208,27 @@ Two lanes are defined for the Android platform:
 
 The `versionNameSuffix` Gradle property is set by the `distribute` lane to the sanitised branch name (for PRs) or `"dev"` (for push events), so testers can identify builds by branch.
 
+CI: `.github/workflows/mobile-deploy-dev.yml` at the repo root runs this lane from `apps/mobile`.
+
 Firebase App Distribution credentials are read from `firebase_distribution.json` (not committed) and `APP_ID` / `GITHUB_TOKEN` environment variables.
 
 ---
 
 ## 6. Code Quality & Git Hooks
 
-A `pre-commit` hook is installed automatically before every Android build via the `installGitHook` Gradle task registered in the root `build.gradle.kts`. It runs on every `git commit` and enforces formatting and linting for both Kotlin and Swift files in the staged changeset.
+The `pre-commit` hook lives at the monorepo root in `.githooks/pre-commit` and covers every app (see the [root README](../../README.md#git-hooks)). The `installGitHook` Gradle task in `build.gradle.kts` copies it into the repo's `.git/hooks` before every Android build. For mobile it formats and lints the staged Kotlin and Swift files.
 
 ### Kotlin (ktlint)
 
-1. Runs `./gradlew ktlintFormat -Pincludes=<changed files>` — auto-formats staged Kotlin/KTS files
+1. Runs `./gradlew ktlintFormat` in `apps/mobile`, which auto-formats Kotlin/KTS files
 2. Re-stages the formatted files
-3. Runs `./gradlew ktlintCheck -Pincludes=<changed files>` — fails the commit if any lint errors remain
+3. Runs `./gradlew ktlintCheck` and fails the commit if any lint errors remain
 
 ### Swift (swift-format)
 
-1. Runs `swift-format format <changed files> -i --configuration ios/.swift-format` — auto-formats staged Swift files
+1. Runs `swift-format format <changed files> -i --configuration apps/mobile/ios/.swift-format`, which auto-formats staged Swift files
 2. Re-stages the formatted files
-3. Runs `swift-format lint <changed files> -s --configuration ios/.swift-format` — fails the commit if any lint violations remain
+3. Runs `swift-format lint <changed files> -s --configuration apps/mobile/ios/.swift-format` and fails the commit if any lint violations remain
 
 The hook exits with code `1` on any failure, blocking the commit until errors are resolved.
 

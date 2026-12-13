@@ -1,4 +1,4 @@
-# Learncast Admin Hub - AI Coding Guidelines
+# Learncast Admin - AI Coding Guidelines
 
 ## Project Overview
 **Learncast Admin Hub** is a React+TypeScript admin dashboard for managing educational topics and lessons with audio playback. Built with Vite, shadcn-ui, and Tailwind CSS. This is a Lovable-generated project designed for rapid iteration.
@@ -104,7 +104,7 @@ Routes follow pattern:
 
 ### Local Development
 ```bash
-npm install          # Install dependencies (uses bun.lockb)
+npm ci               # Install dependencies (package-lock.json; npm only)
 npm run dev          # Start Vite dev server on http://127.0.0.1
 npm run build        # Production build (outputs to dist/)
 npm run build:dev    # Dev-mode build with source maps

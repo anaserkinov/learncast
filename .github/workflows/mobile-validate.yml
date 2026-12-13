@@ -1,4 +1,4 @@
-name: Linting and Testing
+name: "Mobile: Linting and Testing"
 
 on:
   push:
@@ -6,6 +6,10 @@ on:
       - main
       - dev
       - hotfix/**
+    paths:
+      - apps/mobile/**
+      - .github/actions/**
+      - .github/workflows/mobile-validate.yml
 
 jobs:
   lint:
