@@ -1,0 +1,6 @@
+**/target
+**/.env
+**/string_keys.rs
+**/uploads/
+.idea
+**/.DS_Store
